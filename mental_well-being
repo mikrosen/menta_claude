@@ -1,0 +1,404 @@
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, Check } from 'lucide-react';
+
+const questions = [
+  {
+    id: 'q1',
+    text: 'Jeg føler mig generelt tilfreds med mit liv',
+    traits: ['emotional_balance', 'life_satisfaction']
+  },
+  {
+    id: 'q2',
+    text: 'Jeg håndterer stress og udfordringer godt',
+    traits: ['resilience', 'emotional_balance']
+  },
+  {
+    id: 'q3',
+    text: 'Jeg har energi til de ting, der betyder noget for mig',
+    traits: ['vitality', 'life_satisfaction']
+  },
+  {
+    id: 'q4',
+    text: 'Mine tanker er klare og fokuserede',
+    traits: ['mental_clarity', 'resilience']
+  },
+  {
+    id: 'q5',
+    text: 'Jeg føler mig forbundet med andre mennesker',
+    traits: ['social_connection', 'emotional_balance']
+  },
+  {
+    id: 'q6',
+    text: 'Jeg kan regulere mine følelser på en sund måde',
+    traits: ['emotional_balance', 'resilience']
+  },
+  {
+    id: 'q7',
+    text: 'Jeg har en følelse af mening og formål i hverdagen',
+    traits: ['life_satisfaction', 'mental_clarity']
+  },
+  {
+    id: 'q8',
+    text: 'Jeg sover godt og føler mig udhvilet',
+    traits: ['vitality', 'emotional_balance']
+  },
+  {
+    id: 'q9',
+    text: 'Jeg kan komme mig hurtigt efter tilbageslag',
+    traits: ['resilience', 'mental_clarity']
+  },
+  {
+    id: 'q10',
+    text: 'Jeg føler mig optimistisk om fremtiden',
+    traits: ['life_satisfaction', 'mental_clarity']
+  }
+];
+
+const scaleLabels = [
+  { value: -3, label: 'Helt uenig' },
+  { value: -2, label: 'Uenig' },
+  { value: -1, label: 'Lidt uenig' },
+  { value: 0, label: 'Neutral' },
+  { value: 1, label: 'Lidt enig' },
+  { value: 2, label: 'Enig' },
+  { value: 3, label: 'Helt enig' }
+];
+
+const traitConfig = {
+  emotional_balance: { name: 'Følelsesmæssig Balance', weight: 1 },
+  resilience: { name: 'Modstandskraft', weight: 1 },
+  mental_clarity: { name: 'Mental Klarhed', weight: 1 },
+  life_satisfaction: { name: 'Livstilfredshed', weight: 1 },
+  vitality: { name: 'Vitalitet', weight: 1 },
+  social_connection: { name: 'Social Forbindelse', weight: 1 }
+};
+
+function AssessmentApp() {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [showResults, setShowResults] = useState(false);
+  const [email, setEmail] = useState('');
+  const [emailSubmitted, setEmailSubmitted] = useState(false);
+
+  const totalQuestions = questions.length;
+  const answeredCount = Object.keys(answers).filter(key => answers[key] !== 'skip').length;
+  const progress = (currentStep / totalQuestions) * 100;
+  const canSubmit = answeredCount >= Math.ceil(totalQuestions * 0.5);
+
+  const handleAnswer = (value) => {
+    setAnswers({ ...answers, [questions[currentStep].id]: value });
+    if (currentStep < totalQuestions - 1) {
+      setTimeout(() => setCurrentStep(currentStep + 1), 300);
+    }
+  };
+
+  const handleSkip = () => {
+    setAnswers({ ...answers, [questions[currentStep].id]: 'skip' });
+    if (currentStep < totalQuestions - 1) {
+      setTimeout(() => setCurrentStep(currentStep + 1), 300);
+    }
+  };
+
+  const calculateTraitScores = () => {
+    const traitScores = {};
+    const traitCounts = {};
+
+    Object.keys(traitConfig).forEach(trait => {
+      traitScores[trait] = 0;
+      traitCounts[trait] = 0;
+    });
+
+    questions.forEach(q => {
+      const answer = answers[q.id];
+      if (answer !== 'skip' && answer !== undefined) {
+        q.traits.forEach(trait => {
+          traitScores[trait] += answer * traitConfig[trait].weight;
+          traitCounts[trait] += 1;
+        });
+      }
+    });
+
+    const normalizedScores = {};
+    Object.keys(traitScores).forEach(trait => {
+      if (traitCounts[trait] > 0) {
+        const avgScore = traitScores[trait] / traitCounts[trait];
+        normalizedScores[trait] = Math.round(((avgScore + 3) / 6) * 100);
+      } else {
+        normalizedScores[trait] = 50;
+      }
+    });
+
+    return normalizedScores;
+  };
+
+  const handleSubmit = async () => {
+    const scores = calculateTraitScores();
+    
+    try {
+      const submissionData = {
+        traits: scores,
+        timestamp: new Date().toISOString(),
+        answeredCount
+      };
+      
+      await window.storage.set(
+        `submission:${Date.now()}`,
+        JSON.stringify(submissionData),
+        true
+      );
+    } catch (error) {
+      console.log('Storage unavailable, continuing with results');
+    }
+    
+    setShowResults(true);
+  };
+
+  const getColorForScore = (score) => {
+    if (score < 40) return 'from-red-500 to-orange-500';
+    if (score < 60) return 'from-yellow-500 to-yellow-400';
+    return 'from-green-500 to-emerald-500';
+  };
+
+  const getRecommendation = (trait, score) => {
+    const recommendations = {
+      emotional_balance: {
+        low: 'Overvej at udforske mindfulness-teknikker eller journaling for at styrke din følelsesmæssige bevidsthed.',
+        medium: 'Du har en god balance. Fortsæt med de strategier, der virker for dig.',
+        high: 'Din følelsesmæssige balance er en styrke. Overvej at dele dine strategier med andre.'
+      },
+      resilience: {
+        low: 'Fokuser på at opbygge små succeser og udvikle coping-strategier til stress.',
+        medium: 'Din modstandskraft er solid. Styrk den ved at udfordre dig selv gradvist.',
+        high: 'Du viser stærk resiliens. Dette er et fundament for vedvarende trivsel.'
+      },
+      mental_clarity: {
+        low: 'Prioritér søvn og overvej at reducere multitasking for bedre fokus.',
+        medium: 'Din mentale klarhed er god. Strukturerede pauser kan styrke den yderligere.',
+        high: 'Din klarhed er fremragende. Brug den til at sætte meningsfulde mål.'
+      },
+      life_satisfaction: {
+        low: 'Reflekter over hvad der giver dig mening, og tag små skridt i den retning.',
+        medium: 'Du oplever god tilfredshed. Identificér og nærer de områder, der giver glæde.',
+        high: 'Din livstilfredshed er høj. Dette er et tegn på god overensstemmelse mellem værdier og handlinger.'
+      },
+      vitality: {
+        low: 'Fokuser på grundlæggende behov: søvn, bevægelse og ernæring.',
+        medium: 'Din energi er okay. Små justeringer i rutiner kan booste den.',
+        high: 'Du har god energi. Vedligehold den ved at lytte til din krops signaler.'
+      },
+      social_connection: {
+        low: 'Små, regelmæssige interaktioner kan være et godt udgangspunkt for forbindelse.',
+        medium: 'Dine sociale forbindelser fungerer. Overvej at dyrke dem mere bevidst.',
+        high: 'Du har stærke sociale bånd. Dette er en kæmpe beskyttende faktor for trivsel.'
+      }
+    };
+
+    const level = score < 40 ? 'low' : score < 60 ? 'medium' : 'high';
+    return recommendations[trait][level];
+  };
+
+  if (showResults) {
+    const scores = calculateTraitScores();
+
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+        <div className="max-w-4xl mx-auto py-8">
+          <div className="bg-white rounded-2xl shadow-xl p-8">
+            <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4">
+                <Check className="w-8 h-8 text-green-600" />
+              </div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">Dine Resultater</h1>
+              <p className="text-gray-600">Baseret på {answeredCount} besvarede spørgsmål</p>
+              <p className="text-sm text-gray-500 mt-2 italic">
+                Dette er indsigt til selvrefleksion, ikke en diagnose
+              </p>
+            </div>
+
+            <div className="space-y-8 mb-8">
+              {Object.entries(scores).map(([trait, score]) => (
+                <div key={trait} className="border-b border-gray-200 pb-6 last:border-b-0">
+                  <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-lg font-semibold text-gray-900">
+                      {traitConfig[trait].name}
+                    </h3>
+                    <span className="text-2xl font-bold text-gray-900">{score}</span>
+                  </div>
+                  
+                  <div className="relative h-8 bg-gray-200 rounded-full overflow-hidden mb-3">
+                    <div 
+                      className={`h-full bg-gradient-to-r ${getColorForScore(score)} transition-all duration-1000 ease-out`}
+                      style={{ width: `${score}%` }}
+                    />
+                    <div className="absolute inset-0 flex items-center px-3">
+                      <div className="flex justify-between w-full text-xs text-gray-600">
+                        <span>0</span>
+                        <span className="text-gray-400">Gennemsnit: 50</span>
+                        <span>100</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg">
+                    {getRecommendation(trait, score)}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {!emailSubmitted ? (
+              <div className="bg-indigo-50 rounded-xl p-6 border border-indigo-200">
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  Vil du modtage personlige tips?
+                </h3>
+                <p className="text-sm text-gray-600 mb-4">
+                  Få skræddersyede anbefalinger baseret på dine resultater
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    placeholder="din@email.dk"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  />
+                  <button
+                    onClick={() => {
+                      if (email) {
+                        setEmailSubmitted(true);
+                      }
+                    }}
+                    className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+                  >
+                    Send
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-green-50 rounded-xl p-6 border border-green-200 text-center">
+                <Check className="w-8 h-8 text-green-600 mx-auto mb-2" />
+                <p className="text-green-800 font-medium">Tak! Vi sender dig tips snart.</p>
+              </div>
+            )}
+
+            <div className="mt-6 text-center">
+              <button
+                onClick={() => {
+                  setCurrentStep(0);
+                  setAnswers({});
+                  setShowResults(false);
+                  setEmail('');
+                  setEmailSubmitted(false);
+                }}
+                className="text-indigo-600 hover:text-indigo-800 font-medium"
+              >
+                Tag testen igen
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentQuestion = questions[currentStep];
+  const currentAnswer = answers[currentQuestion.id];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl">
+        <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+          <div className="h-2 bg-gray-200">
+            <div 
+              className="h-full bg-indigo-600 transition-all duration-300 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <div className="p-8">
+            <div className="mb-6">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm font-medium text-gray-500">
+                  Spørgsmål {currentStep + 1} af {totalQuestions}
+                </span>
+                <span className="text-sm font-medium text-indigo-600">
+                  {answeredCount} besvaret
+                </span>
+              </div>
+            </div>
+
+            <h2 className="text-2xl font-bold text-gray-900 mb-8 min-h-[4rem]">
+              {currentQuestion.text}
+            </h2>
+
+            <div className="space-y-3 mb-8">
+              {scaleLabels.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => handleAnswer(option.value)}
+                  className={`w-full p-4 rounded-xl border-2 transition-all text-left flex items-center justify-between ${
+                    currentAnswer === option.value
+                      ? 'border-indigo-600 bg-indigo-50'
+                      : 'border-gray-200 hover:border-indigo-300 hover:bg-gray-50'
+                  }`}
+                >
+                  <span className="font-medium text-gray-900">{option.label}</span>
+                  <span className="text-sm text-gray-500">{option.value}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={handleSkip}
+              className={`w-full p-3 rounded-xl border-2 border-dashed transition-all ${
+                currentAnswer === 'skip'
+                  ? 'border-gray-400 bg-gray-100'
+                  : 'border-gray-300 hover:border-gray-400'
+              }`}
+            >
+              <span className="text-gray-600">Ved ikke / Ikke relevant</span>
+            </button>
+
+            <div className="flex justify-between mt-8">
+              <button
+                onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
+                disabled={currentStep === 0}
+                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-5 h-5" />
+                Forrige
+              </button>
+
+              {currentStep === totalQuestions - 1 ? (
+                <button
+                  onClick={handleSubmit}
+                  disabled={!canSubmit}
+                  className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  {canSubmit ? 'Se resultater' : `Besvar mindst ${Math.ceil(totalQuestions * 0.5)} spørgsmål`}
+                  <Check className="w-5 h-5" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => setCurrentStep(currentStep + 1)}
+                  className="flex items-center gap-2 px-4 py-2 text-indigo-600 hover:text-indigo-800 font-medium"
+                >
+                  Næste
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {!canSubmit && currentStep === totalQuestions - 1 && (
+              <p className="text-center text-sm text-orange-600 mt-4">
+                Du skal besvare mindst {Math.ceil(totalQuestions * 0.5)} spørgsmål for at se resultater
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AssessmentApp;
